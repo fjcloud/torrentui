@@ -225,9 +225,10 @@ func (s *Server) handleC411Search(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		dlFactor, _ := strconv.ParseFloat(it.attr("downloadvolumefactor"), 64)
-		link := it.Enclosure.URL
-		if link == "" {
-			link = it.Link
+		// Public page URL only — never expose Torznab download URLs (they embed the API key).
+		pageURL := it.Comments
+		if pageURL == "" {
+			pageURL = strings.TrimRight(s.config.C411URL, "/") + "/torrents/" + infoHash
 		}
 		results = append(results, C411SearchResult{
 			InfoHash:  infoHash,
@@ -237,7 +238,7 @@ func (s *Server) handleC411Search(w http.ResponseWriter, r *http.Request) {
 			Leechers:  leechers,
 			Grabs:     grabs,
 			Category:  it.attr("category"),
-			Link:      link,
+			Link:      pageURL,
 			Freeleech: dlFactor == 0,
 		})
 	}
