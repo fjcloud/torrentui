@@ -20,15 +20,16 @@ COPY . .
 RUN CGO_ENABLED=0 go build \
     -ldflags='-w -s -extldflags "-static"' \
     -a -installsuffix cgo \
-    -o /tmp/torrentui server.go
+    -o /tmp/torrentui .
 
 # Stage 2: Runtime stage
 FROM registry.access.redhat.com/ubi9/ubi-minimal
 
-# Install necessary packages
-RUN microdnf update -y && \
-    microdnf install -y ca-certificates tzdata && \
-    microdnf clean all
+# Install necessary packages (refresh base packages on every build)
+RUN microdnf -y update --refresh && \
+    microdnf -y install ca-certificates tzdata wget && \
+    microdnf clean all && \
+    rm -rf /var/cache/yum /var/cache/dnf
 
 # Create non-root user
 RUN adduser --uid 1001 --gid 0 --home-dir /app --create-home torrentui

@@ -44,6 +44,8 @@ type Config struct {
 	SecureCookie        bool
 	TorrentListenPort   int
 	PublicIP            string
+	C411URL             string
+	C411APIKey          string
 }
 
 // Torrent represents a torrent in the API
@@ -1320,6 +1322,17 @@ func (s *Server) setupRoutes() *http.ServeMux {
 		}
 	}))
 
+	// C411 Torznab search
+	mux.HandleFunc("/api/c411/status", s.authMiddleware(s.handleC411Status))
+	mux.HandleFunc("/api/c411/search", s.authMiddleware(s.handleC411Search))
+	mux.HandleFunc("/api/c411/add/", s.authMiddleware(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeError(w, http.StatusMethodNotAllowed, fmt.Errorf("method not allowed"), "")
+			return
+		}
+		s.handleC411Add(w, r)
+	}))
+
 	// Static files
 	mux.Handle("/static/", http.FileServer(http.FS(staticFiles)))
 
@@ -1370,6 +1383,8 @@ func loadConfig() *Config {
 		SecureCookie:        secureCookie,
 		TorrentListenPort:   int(getEnvInt64("TORRENT_LISTEN_PORT", 0)),
 		PublicIP:            getEnv("PUBLIC_IP", ""),
+		C411URL:             getEnv("C411_URL", "https://c411.org"),
+		C411APIKey:          getEnv("C411_API_KEY", ""),
 	}
 
 	if username != "" && !secureCookie {
@@ -1440,6 +1455,9 @@ func main() {
 		config.ListenAddr, auth, config.DownloadDir, config.DataDir)
 	if config.TorrentListenPort > 0 {
 		log.Printf("Torrent port: %d", config.TorrentListenPort)
+	}
+	if config.C411APIKey != "" {
+		log.Printf("C411 search enabled via %s", config.C411URL)
 	}
 
 	httpServer := &http.Server{

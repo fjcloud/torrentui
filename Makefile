@@ -22,7 +22,7 @@ help: ## Show help
 build-local: ## Build binary locally
 	@echo "Building $(BINARY) locally..."
 	@mkdir -p downloads session logs
-	go build -o $(BINARY) server.go
+	go build -o $(BINARY) .
 	@echo "✅ Build complete: ./$(BINARY)"
 	@echo ""
 	@echo "Run with: make run-local"

@@ -15,6 +15,7 @@ class TorrentUI {
         } else {
             this.showMainApp();
             this.setupEventListeners();
+            this.checkC411Status();
             this.startPolling();
         }
     }
@@ -89,6 +90,7 @@ class TorrentUI {
             errorDiv.classList.add('hidden');
             this.showMainApp();
             this.setupEventListeners();
+            this.checkC411Status();
             this.startPolling();
         } catch (error) {
             errorDiv.textContent = error.message;
@@ -146,6 +148,13 @@ class TorrentUI {
         if (magnetInput) {
             magnetInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') this.addMagnet();
+            });
+        }
+
+        const c411Query = document.getElementById('c411Query');
+        if (c411Query) {
+            c411Query.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') this.c411Search();
             });
         }
     }
@@ -425,6 +434,97 @@ class TorrentUI {
             this.loadTorrents();
         } catch (error) {
             this.showToast(error.message, 'error');
+        }
+    }
+
+    async checkC411Status() {
+        try {
+            const response = await fetch('/api/c411/status');
+            if (!response.ok) return;
+            const data = await response.json();
+            const section = document.getElementById('c411Section');
+            const badge = document.getElementById('c411Badge');
+            if (!section || !badge) return;
+            if (data.enabled) {
+                section.classList.remove('hidden');
+                badge.textContent = 'online';
+                badge.classList.add('online');
+            } else {
+                section.classList.add('hidden');
+            }
+        } catch (error) {
+            // C411 optional — ignore
+        }
+    }
+
+    async c411Search() {
+        const query = document.getElementById('c411Query').value.trim();
+        if (!query) return;
+
+        const resultsDiv = document.getElementById('c411Results');
+        resultsDiv.innerHTML = '<div class="c411-search-status">Searching...</div>';
+
+        try {
+            const response = await fetch(`/api/c411/search?q=${encodeURIComponent(query)}`);
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error || 'Search failed');
+            }
+            const results = await response.json();
+            this.renderC411Results(results);
+        } catch (error) {
+            resultsDiv.innerHTML = `<div class="c411-search-status" style="color: var(--danger);">${this.escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    renderC411Results(results) {
+        const resultsDiv = document.getElementById('c411Results');
+        if (!results || results.length === 0) {
+            resultsDiv.innerHTML = '<div class="c411-search-status">No results found</div>';
+            return;
+        }
+
+        resultsDiv.innerHTML = `<div class="c411-results">${results.map(r => `
+            <div class="c411-result-item">
+                <div>
+                    <div class="c411-result-name" title="${this.escapeHtml(r.name)}">${this.escapeHtml(r.name)}</div>
+                    <div class="c411-result-meta">
+                        <span>${this.formatBytes(r.size || 0)}</span>
+                        <span class="seed">↑ ${r.seeders}</span>
+                        <span class="leech">↓ ${r.leechers}</span>
+                        <span>DL ${r.grabs || 0}</span>
+                        ${r.freeleech ? '<span class="fl">FL</span>' : ''}
+                    </div>
+                </div>
+                <button class="btn-primary btn-sm" onclick="torrentUI.c411Add('${r.infoHash}', this)">
+                    Add
+                </button>
+            </div>
+        `).join('')}</div>`;
+    }
+
+    async c411Add(infoHash, btn) {
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '...';
+        }
+        try {
+            const response = await fetch(`/api/c411/add/${infoHash}`, { method: 'POST' });
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error || 'Failed to add torrent');
+            }
+            this.showToast('Torrent added from C411', 'success');
+            if (btn) {
+                btn.textContent = '✓';
+            }
+            this.loadTorrents();
+        } catch (error) {
+            this.showToast(error.message, 'error');
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Add';
+            }
         }
     }
 

@@ -25,13 +25,13 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.24'
           cache: true
 
       - name: Build binary
         run: |
           go mod download
-          go build -v -o torrentui server.go
+          go build -v -o torrentui .
 
       - name: Run tests
         run: go test -v ./...
